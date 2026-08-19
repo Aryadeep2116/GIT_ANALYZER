@@ -1,7 +1,7 @@
-// This file contains the actual "intelligence" of the app.
-// Interviewers will ask about THIS file the most — understand every function here.
+// Core analysis engine — transforms raw GitHub API responses into the
+// derived stats the frontend renders (peak activity, streaks, trends).
 
-// Find which hour of the day (0-23) the user commits most often
+// Finds which hour of the day (0-23) has the highest commit count
 function getMostActiveHour(commits) {
   const hourCounts = new Array(24).fill(0);
 
@@ -18,7 +18,7 @@ function getMostActiveHour(commits) {
   return { hourCounts, mostActiveHour, maxCount };
 }
 
-// Find which day of the week (Sun-Sat) the user commits most often
+// Finds which day of the week (Sun-Sat) has the highest commit count
 function getMostActiveDay(commits) {
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const dayCounts = new Array(7).fill(0);
@@ -36,7 +36,8 @@ function getMostActiveDay(commits) {
   return { dayNames, dayCounts, mostActiveDay };
 }
 
-// Combine language byte-counts across ALL repos into one aggregate breakdown
+// Combines language byte-counts across all analyzed repos into one
+// aggregate percentage breakdown
 function aggregateLanguages(reposLanguages) {
   // reposLanguages = array of { JavaScript: 4000, CSS: 1200 } objects, one per repo
   const totals = {};
@@ -60,7 +61,8 @@ function aggregateLanguages(reposLanguages) {
   return breakdown;
 }
 
-// Calculate current commit streak (consecutive days with at least one commit)
+// Computes the current commit streak — consecutive days with at least
+// one commit, walking backward from the most recent commit date
 function calculateStreak(commits) {
   if (commits.length === 0) return 0;
 
@@ -93,8 +95,8 @@ function calculateStreak(commits) {
   return streak;
 }
 
-// Turn weekly commit_activity data (52 weeks x all repos) into a monthly trend
-// This shows if the person is getting MORE or LESS active over time
+// Flattens weekly commit_activity data across all repos into a single
+// chronological trend line, used to show activity direction over time
 function getActivityTrend(commitActivityPerRepo) {
   // Each repo gives 52 weeks: [{ week: unixTimestamp, total: commitCount }, ...]
   const weeklyTotals = {};
@@ -114,7 +116,7 @@ function getActivityTrend(commitActivityPerRepo) {
     .sort((a, b) => new Date(a.date) - new Date(b.date));
 }
 
-// Classify developer "type" based on active hour — a fun, shareable insight
+// Maps peak activity hour to a developer "archetype" label
 function getDeveloperArchetype(mostActiveHour) {
   if (mostActiveHour >= 5 && mostActiveHour < 11) return "Early Bird 🌅";
   if (mostActiveHour >= 11 && mostActiveHour < 17) return "Daytime Grinder ☀️";

@@ -1,102 +1,71 @@
-# Commit Log — Git Commit Analyzer ("Developer Wrapped")
+# Commit Log
 
-Enter any public GitHub username and get a visual breakdown of their coding
-habits: most active hour/day, language breakdown, current commit streak,
-and a 6-month activity trend — like Spotify Wrapped, for developers.
+A full-stack analytics tool that turns any public GitHub profile into a visual breakdown of coding habits — peak activity hours, commit streaks, language usage, and long-term activity trends.
 
-## How it works (the actual idea, in plain terms)
+**Live demo:** [add your deployed link here]
+**Repo:** github.com/Aryadeep2116/commit-log-analyzer
 
-1. User types a GitHub username into the frontend.
-2. Backend calls **GitHub's public REST API** to pull:
-   - Profile info
-   - Their most recently active repos (top 8, to stay within rate limits)
-   - Commit history, language bytes, and weekly commit activity for each repo
-3. Backend **processes** this raw data (see `backend/analyzer.js`):
-   - Groups commits by hour of day → finds peak coding hour
-   - Groups commits by day of week → finds peak coding day
-   - Aggregates language bytes across repos → percentage breakdown
-   - Walks commit dates to compute a consecutive-day streak
-   - Flattens 52-week commit_activity data into a trend line
-4. Frontend (`frontend/src/App.jsx`) renders this as bar/pie/line charts
-   using Recharts, styled as a terminal/git-diff themed dashboard.
+![Commit Log Screenshot](docs/screenshot.png)
 
-No database, no login required — this is a stateless, on-demand analysis
-tool with a simple 10-minute in-memory cache to avoid re-hitting GitHub's
-rate limit for repeat lookups of the same user.
+---
 
-## Project structure
+## Why I built this
+
+I wanted a project that went beyond CRUD and actually involved processing real-world data at scale — parsing raw commit timestamps into meaningful patterns, handling third-party API constraints (rate limits, partial data), and presenting it in a way that's genuinely useful, not just a demo.
+
+## What it does
+
+Enter any public GitHub username and get:
+- Peak coding hour and day of the week
+- Current commit streak
+- Language usage breakdown across repositories
+- 6-month commit activity trend
+- A "developer archetype" (Early Bird / Night Owl / etc.) based on activity patterns
+
+## Tech stack
+
+**Frontend:** React, Vite, Recharts
+**Backend:** Node.js, Express
+**Data source:** GitHub REST API
+
+## Architecture
 
 ```
-git-analyzer/
 ├── backend/
-│   ├── server.js          # Express server, main /api/analyze/:username route
-│   ├── githubService.js   # All raw GitHub API calls live here
-│   ├── analyzer.js        # All data-processing/analysis logic lives here
-│   ├── package.json
-│   └── .env.example
+│   ├── server.js          # API layer — request handling, caching, error responses
+│   ├── githubService.js   # GitHub API integration
+│   └── analyzer.js        # Core analysis engine
 └── frontend/
-    ├── src/
-    │   ├── App.jsx         # UI + charts
-    │   ├── main.jsx
-    │   └── index.css       # design tokens (terminal/diff theme)
-    ├── index.html
-    ├── vite.config.js
-    └── package.json
+    └── src/App.jsx         # UI + data visualization
 ```
 
-## Running it locally
+I kept data-fetching and analysis logic in separate modules (`githubService.js` vs `analyzer.js`) rather than mixing them — made it much easier to test the analysis logic independently of network calls, and to swap data sources later without touching the analysis code.
 
-**Backend:**
+## Engineering decisions worth noting
+
+- **Parallelized API calls** with `Promise.all` across repositories instead of fetching sequentially, cutting fetch time significantly for multi-repo profiles
+- **In-memory caching** with a 10-minute TTL to avoid redundant calls against GitHub's rate limit on repeat lookups
+- **Explicit handling of GitHub's edge cases** — 403 rate-limit responses, 202 "stats still computing" responses, and 404s all return meaningful errors instead of crashing
+- **Stateless design** — no database, no auth required for the core flow, which keeps the app simple to deploy and reason about
+
+## Running locally
+
 ```bash
+# backend
 cd backend
 npm install
-cp .env.example .env      # optional: add a GITHUB_TOKEN to raise rate limit
-npm run dev                # or: npm start
-```
-Runs on http://localhost:5000
+npm run dev
 
-**Frontend (separate terminal):**
-```bash
+# frontend (separate terminal)
 cd frontend
 npm install
 npm run dev
 ```
-Runs on http://localhost:5173 and proxies `/api` calls to the backend.
 
-Open http://localhost:5173, type a GitHub username (try your own, or a
-well-known one like `gaearon`), and hit Run.
+Add a GitHub personal access token to `backend/.env` (see `.env.example`) to raise the API rate limit from 60 to 5,000 requests/hour.
 
-## Why a GITHUB_TOKEN matters
+## What I'd add next
 
-Unauthenticated GitHub API calls are capped at 60 requests/hour per IP.
-Each analyzed user costs ~1 + (8 repos × 3 calls) = ~25 requests, so you'll
-hit the limit fast without a token. A free personal access token (no scopes
-needed for public data) raises this to 5000/hour. Generate one at
-GitHub → Settings → Developer Settings → Personal Access Tokens.
-
-## Deploying it (so you have a live link for your resume/LinkedIn)
-
-- **Backend:** Render, Railway, or Fly.io (all have free tiers) — set
-  `GITHUB_TOKEN` as an environment variable there.
-- **Frontend:** Vercel or Netlify — set the API base URL to your deployed
-  backend URL instead of the local proxy.
-
-## How to talk about this in an interview
-
-- **Problem:** Developers have no easy way to see their own coding patterns
-  or show them off in a portfolio-friendly way.
-- **What you built:** A full-stack app that aggregates and analyzes a
-  GitHub user's public activity into visual insights, using only the
-  GitHub REST API — no scraping, no database.
-- **Interesting engineering decisions to mention:**
-  - Parallelized API calls with `Promise.all` per repo to reduce latency
-    instead of fetching sequentially
-  - In-memory caching with TTL to reduce redundant external API calls
-  - Handled GitHub's rate-limiting (403) and "still computing stats" (202)
-    edge cases explicitly rather than letting them crash the app
-  - Cleanly separated **data-fetching** (`githubService.js`) from
-    **business logic/analysis** (`analyzer.js`) — a real separation of
-    concerns pattern, not just "fetch and dump raw data to the UI"
-- **What you'd improve with more time:** persist results in a database to
-  build historical trends across visits, add OAuth so it works for private
-  repos too, and add comparison mode (two usernames side by side).
+- Persist historical snapshots to show trend-over-time across visits (currently computed fresh each time)
+- OAuth support to analyze private repos
+- Side-by-side comparison mode for two profiles
