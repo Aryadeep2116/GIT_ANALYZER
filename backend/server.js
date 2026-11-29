@@ -106,7 +106,12 @@ app.get("/api/analyze/:username", async (req, res) => {
   }
 });
 
-app.get("/", (req, res) => res.send("Git Commit Analyzer API is running"));
+
+// Serve the built React app in production (single-service deploy)
+const path = require("path");
+const distDir = path.join(__dirname, "..", "frontend", "dist");
+app.use(express.static(distDir));
+app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(distDir, "index.html")));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
