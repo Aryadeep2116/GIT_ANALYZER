@@ -2,8 +2,8 @@
 
 A full-stack analytics tool that turns any public GitHub profile into a visual breakdown of coding habits — peak activity hours, commit streaks, language usage, and long-term activity trends.
 
-**Live demo:** [add your deployed link here]
-**Repo:** github.com/Aryadeep2116/commit-log-analyzer
+**Live demo:** https://commit-log.onrender.com (free Render instance: the first request after idle takes about a minute to wake)
+**Repo:** github.com/Aryadeep2116/GIT_ANALYZER
 
 ![Commit Log Screenshot](docs/screenshot.png)
 
