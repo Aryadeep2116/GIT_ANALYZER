@@ -17,6 +17,7 @@ const {
   calculateStreak,
   getActivityTrend,
   getDeveloperArchetype,
+  resolveTimeZone,
 } = require("./analyzer");
 
 const app = express();
@@ -30,9 +31,12 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 
 app.get("/api/analyze/:username", async (req, res) => {
   const { username } = req.params;
+  // All hour/day/streak maths use this IANA zone (default UTC), echoed back in stats.timeZone
+  const tz = resolveTimeZone(req.query.tz);
+  const cacheKey = `${username.toLowerCase()}|${tz}`;
 
   // Serve from cache if fresh
-  const cached = cache.get(username);
+  const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
     return res.json(cached.data);
   }
@@ -64,10 +68,10 @@ app.get("/api/analyze/:username", async (req, res) => {
     const allCommitActivity = repoData.map((r) => r.commitActivity);
 
     // 4. Run analysis
-    const { hourCounts, mostActiveHour } = getMostActiveHour(allCommits);
-    const { dayCounts, dayNames, mostActiveDay } = getMostActiveDay(allCommits);
+    const { hourCounts, mostActiveHour } = getMostActiveHour(allCommits, tz);
+    const { dayCounts, dayNames, mostActiveDay } = getMostActiveDay(allCommits, tz);
     const languageBreakdown = aggregateLanguages(allLanguages);
-    const streak = calculateStreak(allCommits);
+    const streak = calculateStreak(allCommits, tz);
     const activityTrend = getActivityTrend(allCommitActivity);
     const archetype = getDeveloperArchetype(mostActiveHour);
 
@@ -77,6 +81,7 @@ app.get("/api/analyze/:username", async (req, res) => {
         totalReposAnalyzed: topRepos.length,
         totalCommitsAnalyzed: allCommits.length,
         currentStreak: streak,
+        timeZone: tz,
         mostActiveHour,
         mostActiveDay,
         archetype,
@@ -90,7 +95,7 @@ app.get("/api/analyze/:username", async (req, res) => {
       },
     };
 
-    cache.set(username, { data: result, timestamp: Date.now() });
+    cache.set(cacheKey, { data: result, timestamp: Date.now() });
     res.json(result);
   } catch (err) {
     if (err.response?.status === 404) {
