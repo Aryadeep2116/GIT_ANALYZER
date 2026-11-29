@@ -5,7 +5,6 @@ A full-stack analytics tool that turns any public GitHub profile into a visual b
 **Live demo:** https://commit-log.onrender.com (free Render instance: the first request after idle takes about a minute to wake)
 **Repo:** github.com/Aryadeep2116/GIT_ANALYZER
 
-![Commit Log Screenshot](docs/screenshot.png)
 
 ---
 
