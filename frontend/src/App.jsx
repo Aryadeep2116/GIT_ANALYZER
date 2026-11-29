@@ -12,15 +12,19 @@ export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const [tz, setTz] = useState(browserTz);
+  const tzOptions = [...new Set([browserTz, "UTC", "Asia/Kolkata", "Europe/London", "America/New_York", "America/Los_Angeles"])];
 
-  async function handleAnalyze(e) {
-    e.preventDefault();
+  async function handleAnalyze(e, tzOverride) {
+    if (e) e.preventDefault();
     if (!username.trim()) return;
+    const useTz = tzOverride || tz;
     setLoading(true);
     setError("");
     setData(null);
     try {
-      const res = await axios.get(`/api/analyze/${username.trim()}`);
+      const res = await axios.get(`/api/analyze/${encodeURIComponent(username.trim())}`, { params: { tz: useTz } });
       setData(res.data);
     } catch (err) {
       setError(err.response?.data?.error || "Something went wrong. Try again.");
@@ -55,6 +59,19 @@ export default function App() {
           {loading ? "running..." : "run"}
         </button>
       </form>
+
+      {tz && (
+        <p style={styles.hint}>
+          // times shown in{" "}
+          <select
+            value={tz}
+            onChange={(e) => { setTz(e.target.value); if (data) handleAnalyze(null, e.target.value); }}
+            style={{ background: "transparent", color: "var(--text-dim)", fontFamily: "var(--mono)", border: "1px solid #232936", borderRadius: 4 }}
+          >
+            {tzOptions.map((z) => (<option key={z} value={z}>{z}</option>))}
+          </select>
+        </p>
+      )}
 
       {error && <p style={styles.error}>✗ {error}</p>}
 
@@ -98,7 +115,7 @@ function Results({ data }) {
       </div>
 
       {/* Charts */}
-      <ChartPanel title="commits by hour of day">
+      <ChartPanel title={`commits by hour of day (${stats.timeZone})`}>
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={hourData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#232936" />
@@ -110,7 +127,7 @@ function Results({ data }) {
         </ResponsiveContainer>
       </ChartPanel>
 
-      <ChartPanel title="commits by day of week">
+      <ChartPanel title={`commits by day of week (${stats.timeZone})`}>
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={dayData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#232936" />
