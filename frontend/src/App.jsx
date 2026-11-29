@@ -112,6 +112,11 @@ function Results({ data }) {
         </div>
       </div>
 
+      <p style={styles.hint}>
+        // data fetched {new Date(stats.dataFetchedAt).toLocaleString("en-US", { timeZone: stats.timeZone, hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })} ({stats.timeZone})
+        {stats.dataStale ? " - older data: GitHub rate limit reached, try again later for fresh numbers" : ""}
+      </p>
+
       {/* Stat tiles */}
       <div style={styles.statGrid}>
         <StatTile label="current streak" value={`${stats.currentStreak}d`} accent="var(--add)" />
