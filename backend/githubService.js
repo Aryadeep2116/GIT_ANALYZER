@@ -12,6 +12,13 @@ const github = axios.create({
   },
 });
 
+// Rate-limit errors must propagate (not be swallowed as empty data) so the
+// server never caches a partial result.
+function rethrowIfRateLimited(err) {
+  const r = err.response;
+  if (r && (r.status === 429 || (r.status === 403 && r.headers?.["x-ratelimit-remaining"] === "0"))) throw err;
+}
+
 async function getUserProfile(username) {
   const { data } = await github.get(`/users/${username}`);
   return {
@@ -44,6 +51,7 @@ async function getRepoCommitActivity(username, repoName) {
     );
     return Array.isArray(data) ? data : [];
   } catch (err) {
+    rethrowIfRateLimited(err);
     return [];
   }
 }
@@ -58,6 +66,7 @@ async function getRepoCommits(username, repoName) {
     );
     return data;
   } catch (err) {
+    rethrowIfRateLimited(err);
     return [];
   }
 }
@@ -70,6 +79,7 @@ async function getRepoLanguages(username, repoName) {
     );
     return data;
   } catch (err) {
+    rethrowIfRateLimited(err);
     return {};
   }
 }
