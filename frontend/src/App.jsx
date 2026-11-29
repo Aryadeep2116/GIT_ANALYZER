@@ -27,7 +27,13 @@ export default function App() {
       const res = await axios.get(`/api/analyze/${encodeURIComponent(username.trim())}`, { params: { tz: useTz } });
       setData(res.data);
     } catch (err) {
-      setError(err.response?.data?.error || "Something went wrong. Try again.");
+      const d = err.response?.data;
+      let msg = d?.error || "Something went wrong. Try again.";
+      if (d?.resetAt) {
+        const t = new Date(d.resetAt).toLocaleTimeString("en-US", { timeZone: useTz, hour: "2-digit", minute: "2-digit" });
+        msg += ` GitHub says it resets at ${t} (${useTz}).`;
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
