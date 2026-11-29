@@ -53,7 +53,7 @@ async function fetchRaw(username) {
   return { profile, repoData, timestamp: Date.now() };
 }
 
-function analyze(raw, tz) {
+function analyze(raw, tz, stale = false) {
   const { profile, repoData } = raw;
   const allCommits = repoData.flatMap((r) => r.commits);
   const allLanguages = repoData.map((r) => r.languages);
@@ -77,6 +77,7 @@ function analyze(raw, tz) {
       mostActiveDay,
       archetype,
       dataFetchedAt: new Date(raw.timestamp).toISOString(),
+      dataStale: stale, // true when older cached data is served because GitHub rate-limited us
     },
     charts: {
       hourCounts, // for a bar chart: commits by hour of day
@@ -100,6 +101,7 @@ app.get("/api/analyze/:username", async (req, res) => {
   const tz = resolveTimeZone(req.query.tz);
   const key = username.toLowerCase();
 
+  let servedStale = false;
   let raw = cache.get(key);
   const isFresh = raw && Date.now() - raw.timestamp < FRESH_MS;
 
@@ -118,6 +120,7 @@ app.get("/api/analyze/:username", async (req, res) => {
         const stale = cache.get(key);
         if (stale && Date.now() - stale.timestamp < STALE_OK_MS) {
           raw = stale; // serve older data rather than an error
+          servedStale = true;
         } else {
           return res.status(429).json({
             error: "GitHub API rate limit hit (shared limit, no token configured).",
@@ -131,7 +134,7 @@ app.get("/api/analyze/:username", async (req, res) => {
     }
   }
 
-  res.json(analyze(raw, tz));
+  res.json(analyze(raw, tz, servedStale));
 });
 
 // Serve the built React app in production (single-service deploy)
