@@ -1,14 +1,48 @@
 // Core analysis engine — transforms raw GitHub API responses into the
 // derived stats the frontend renders (peak activity, streaks, trends).
 
+const fmtCache = new Map();
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Returns a valid IANA time zone name, or "UTC" when missing/invalid.
+function resolveTimeZone(tz) {
+  if (typeof tz !== "string" || !tz) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch (e) {
+    return "UTC";
+  }
+}
+
+// Breaks an ISO timestamp into hour (0-23), weekday (0=Sun) and calendar
+// date as seen in the given time zone.
+function localParts(dateStr, tz) {
+  let f = fmtCache.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit",
+      day: "2-digit", hour: "2-digit", weekday: "short",
+    });
+    fmtCache.set(tz, f);
+  }
+  const p = {};
+  f.formatToParts(new Date(dateStr)).forEach((x) => { p[x.type] = x.value; });
+  return {
+    hour: parseInt(p.hour, 10) % 24,
+    weekday: WEEKDAYS.indexOf(p.weekday),
+    dateKey: `${p.year}-${p.month}-${p.day}`,
+  };
+}
+
 // Finds which hour of the day (0-23) has the highest commit count
-function getMostActiveHour(commits) {
+function getMostActiveHour(commits, tz = "UTC") {
   const hourCounts = new Array(24).fill(0);
 
   commits.forEach((commit) => {
     const dateStr = commit.commit?.author?.date;
     if (!dateStr) return;
-    const hour = new Date(dateStr).getHours();
+    const hour = localParts(dateStr, tz).hour;
     hourCounts[hour]++;
   });
 
@@ -19,14 +53,14 @@ function getMostActiveHour(commits) {
 }
 
 // Finds which day of the week (Sun-Sat) has the highest commit count
-function getMostActiveDay(commits) {
+function getMostActiveDay(commits, tz = "UTC") {
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const dayCounts = new Array(7).fill(0);
 
   commits.forEach((commit) => {
     const dateStr = commit.commit?.author?.date;
     if (!dateStr) return;
-    const day = new Date(dateStr).getDay();
+    const day = localParts(dateStr, tz).weekday;
     dayCounts[day]++;
   });
 
@@ -63,7 +97,7 @@ function aggregateLanguages(reposLanguages) {
 
 // Computes the current commit streak — consecutive days with at least
 // one commit, walking backward from the most recent commit date
-function calculateStreak(commits) {
+function calculateStreak(commits, tz = "UTC") {
   if (commits.length === 0) return 0;
 
   // Get unique dates (YYYY-MM-DD) the user committed on
@@ -71,7 +105,7 @@ function calculateStreak(commits) {
     commits
       .map((c) => c.commit?.author?.date)
       .filter(Boolean)
-      .map((d) => d.split("T")[0])
+      .map((d) => localParts(d, tz).dateKey)
   );
 
   const sortedDates = [...commitDates].sort().reverse(); // most recent first
@@ -131,4 +165,6 @@ module.exports = {
   calculateStreak,
   getActivityTrend,
   getDeveloperArchetype,
+  resolveTimeZone,
+  localParts,
 };
